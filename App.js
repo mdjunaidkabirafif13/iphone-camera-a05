@@ -397,6 +397,7 @@ export default function App() {
         <TouchableOpacity style={styles.chevronBtn} onPress={() => { setMoreOpen((o) => !o); setExposureOpen(false); setSettingsOpen(false); }}>
           <Text style={styles.chevronText}>{moreOpen ? '⌃' : '⌄'}</Text>
         </TouchableOpacity>
+        <TopIcon label="▦" active={settings.styleIndex !== 0} onPress={() => { setStylesOpen((o) => !o); setMoreOpen(false); }} />
         <TopIcon label="◎" active={settings.livePhoto} onPress={() => { persist({ livePhoto: !settings.livePhoto }); showToast(settings.livePhoto ? 'Live Photo Off' : 'Live Photo On'); }} />
       </View>
 
@@ -472,8 +473,6 @@ export default function App() {
           <View style={styles.zoomPills}>
             {ZOOM_STEPS.map((z, i) => {
               const active = i === zoomIdx;
-              const isFront = facing === 'front';
-              if (isFront && z === 0.5) return null; // A05 front is fixed — hide fake ultra-wide
               return (
                 <TouchableOpacity key={z} style={[styles.zoomPill, active && styles.zoomPillActive]} onPress={() => setZoomIdx(i)}>
                   <Text style={[styles.zoomPillText, active && styles.zoomPillTextActive]}>{z}×</Text>
