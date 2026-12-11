@@ -4,10 +4,25 @@ import {
   StatusBar, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import { useFonts } from 'expo-font';
 import { CameraView, CameraType, FlashMode, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+
+// Global iPhone-style font (SF Pro alternative: Inter)
+Text.defaultProps = Text.defaultProps || {};
+const _origTextRender = Text.prototype.render;
+Text.prototype.render = function() {
+  const orig = _origTextRender.call(this);
+  if (orig && orig.props) {
+    const s = orig.props.style;
+    const extra = { fontFamily: 'Inter-Regular' };
+    orig.props.style = Array.isArray(s) ? [extra, ...s] : [extra, s];
+  }
+  return orig;
+};
 
 const { width: W, height: H } = Dimensions.get('window');
 const YELLOW = '#FFD60A';
@@ -67,6 +82,8 @@ async function saveToGallery(uri) {
 }
 
 export default function App() {
+  const [fontsLoaded] = useFonts({ 'Inter-Regular': require('./assets/fonts/Inter-Regular.ttf') });
+  if (!fontsLoaded) return null;
   const cameraRef = useRef(null);
   const lastPhotoUriRef = useRef('');
   const [permission, requestPermission] = useCameraPermissions();
