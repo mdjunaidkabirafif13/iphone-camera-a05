@@ -36,18 +36,21 @@ jobs:
         run: |
           npx expo prebuild --platform android --clean
 
-      - name: Build debug APK with Gradle
+      - name: Build RELEASE APK with Gradle (JS bundle packaged inside)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon -Dkotlin.incremental=false
-          ls -lh app/build/outputs/apk/debug/
+          ./gradlew assembleRelease --no-daemon -Dkotlin.incremental=false
+          ls -lh app/build/outputs/apk/release/
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          echo "Built APK: $APK"
+          unzip -l "$APK" | grep -E "index.android.bundle|assets/index" || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: iphone-camera-a05-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
       - name: Create GitHub Release with APK
@@ -58,7 +61,7 @@ jobs:
           body: |
             Samsung Galaxy A05-er jonno iPhone-style camera APK.
             Phone-e download kore install koro. Play Protect warning ashle "Install anyway" dao.
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: android/app/build/outputs/apk/release/*.apk
           draft: false
           prerelease: false
         env:
