@@ -40,7 +40,15 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -Dkotlin.incremental=false
+          for i in 1 2 3; do
+            echo "Gradle attempt $i"
+            if ./gradlew assembleRelease --no-daemon -Dkotlin.incremental=false; then
+              break
+            fi
+            echo "Attempt $i failed (maybe Maven 429), waiting 30s and retrying..."
+            sleep 30
+            if [ "$i" = "3" ]; then exit 1; fi
+          done
           ls -lh app/build/outputs/apk/release/
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "Built APK: $APK"
