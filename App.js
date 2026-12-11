@@ -4,7 +4,7 @@ import {
   StatusBar, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback,
   View,
 } from 'react-native';
-import { CameraView, CameraType, FlashMode, useCameraPermissions } from 'expo-camera';
+import { CameraView, CameraType, FlashMode, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -62,7 +62,7 @@ function formatTimer(sec) {
 async function saveToGallery(uri) {
   try {
     const perm = await MediaLibrary.requestPermissionsAsync(true);
-    if (perm.granted || perm.canAskAgain === false) await MediaLibrary.createAssetAsync(uri);
+    if (perm.granted) await MediaLibrary.createAssetAsync(uri);
   } catch (_) {}
 }
 
@@ -70,6 +70,7 @@ export default function App() {
   const cameraRef = useRef(null);
   const lastPhotoUriRef = useRef('');
   const [permission, requestPermission] = useCameraPermissions();
+  const [, requestMicPermission] = useMicrophonePermissions();
   const [mediaPerm, requestMediaPerm] = MediaLibrary.usePermissions();
   const [facing, setFacing] = useState('back');
   const [mode, setMode] = useState('PHOTO');
@@ -142,7 +143,12 @@ export default function App() {
     if (mode !== 'PHOTO' && mode !== 'PORTRAIT') closeAll();
   }, [mode]);
 
-  const toggleFacing = () => { setFacing((f) => (f === 'back' ? 'front' : 'back')); setFocusPoint(null); showToast(facing === 'back' ? 'Front Camera' : 'Rear Camera'); };
+  const toggleFacing = () => {
+    setCameraReady(false);
+    setFacing((f) => (f === 'back' ? 'front' : 'back'));
+    setFocusPoint(null);
+    showToast(facing === 'back' ? 'Front Camera' : 'Rear Camera');
+  };
 
   const cycleFlash = () => {
     const n = (flashIdx + 1) % FLASH_CYCLE.length;
@@ -158,28 +164,41 @@ export default function App() {
     showToast(TIMER_CYCLE[n] ? `Timer ${TIMER_CYCLE[n]}s` : 'Timer Off');
   };
 
-  const onCameraReady = useCallback(() => {}, []);
+  const [cameraReady, setCameraReady] = useState(false);
+  const onCameraReady = useCallback(() => setCameraReady(true), []);
   const getQuality = useCallback(() => {
     const r = RESOLUTIONS.find((x) => x.id === settings.resolution) || RESOLUTIONS[0];
     return r.quality;
   }, [settings.resolution]);
 
+  const takeSafePicture = useCallback(async (quality = 0.8) => {
+    const cam = cameraRef.current;
+    if (!cam) throw new Error('Camera not ready');
+    // A05-safe: minimal options first (no forced pictureSize resample),
+    // retry once with processing on if the device rejects the first try.
+    try {
+      return await cam.takePictureAsync({ quality });
+    } catch (firstErr) {
+      try {
+        return await cam.takePictureAsync({ quality, skipProcessing: true });
+      } catch (_) {
+        throw firstErr;
+      }
+    }
+  }, []);
+
   const capturePhoto = useCallback(async () => {
     if (!cameraRef.current || isCapturing) return;
+    if (!cameraReady) { showToast('Camera opening… wait a second'); return; }
     setIsCapturing(true);
     try {
       const doShot = async () => {
         if (mode === 'PANO') {
-          // A05 has no native pano API via expo-camera: guided multi-shot preview.
           setPanoProgress(0.15);
-          const first = await cameraRef.current.takePictureAsync({ quality: 0.55, skipProcessing: false });
+          const first = await takeSafePicture(0.55);
           setPanoProgress(0.5);
           await new Promise((r) => setTimeout(r, 350));
-          if (cameraRef.current) {
-            try { await cameraRef.current.takePictureAsync({ quality: 0.55 }); } catch (_) {}
-          }
-          setPanoProgress(0.85);
-          await new Promise((r) => setTimeout(r, 250));
+          try { await takeSafePicture(0.55); } catch (_) {}
           setPanoProgress(1);
           await saveToGallery(first.uri);
           lastPhotoUriRef.current = first.uri;
@@ -189,17 +208,14 @@ export default function App() {
           return;
         }
 
+        const photo = await takeSafePicture(settings.livePhoto && mode === 'PHOTO' ? 0.9 : 0.85);
+        await saveToGallery(photo.uri);
+
         if (settings.livePhoto && mode === 'PHOTO') {
-          // Live Photo (Android approximation): capture a short clip + still.
-          // We record ~1.5s BEFORE-style effect by recording right after the still
-          // and saving both; preview plays the clip like an iPhone Live Photo.
-          const photo = await cameraRef.current.takePictureAsync({
-            quality: 0.9, skipProcessing: false,
-          });
-          await saveToGallery(photo.uri);
           let liveUri = null;
           try {
-            const vid = await cameraRef.current.recordAsync({ maxDuration: 2, quality: getQuality() });
+            const mic = await requestMicPermission();
+            const vid = await cameraRef.current.recordAsync({ maxDuration: 2, quality: getQuality(), mute: !mic?.granted });
             if (vid?.uri) { liveUri = vid.uri; await saveToGallery(vid.uri); }
           } catch (_) {}
           lastPhotoUriRef.current = photo.uri;
@@ -209,8 +225,6 @@ export default function App() {
           return;
         }
 
-        const photo = await cameraRef.current.takePictureAsync({ quality: 0.92, skipProcessing: false });
-        await saveToGallery(photo.uri);
         lastPhotoUriRef.current = photo.uri;
         setLastMedia({ uri: photo.uri, kind: 'photo' });
         setPreview({ uri: photo.uri, kind: 'photo' });
@@ -228,12 +242,12 @@ export default function App() {
         await doShot();
       }
     } catch (e) {
-      showToast('Capture failed — try again');
+      showToast('Capture failed — camera busy, tap shutter again');
     } finally {
       setIsCapturing(false);
       setPanoProgress(0);
     }
-  }, [isCapturing, mode, settings.livePhoto, timerSec, getQuality, showToast]);
+  }, [isCapturing, cameraReady, mode, settings.livePhoto, timerSec, getQuality, showToast, takeSafePicture, requestMicPermission]);
 
   const toggleVideo = useCallback(async () => {
     if (!cameraRef.current) return;
@@ -339,7 +353,6 @@ export default function App() {
             enableZoomGesture
             onCameraReady={onCameraReady}
             mode={isVideoMode ? 'video' : 'picture'}
-            pictureSize={mode === 'VIDEO' || mode === 'SLO-MO' ? undefined : '1920x1080'}
             videoQuality={getQuality()}
             videoBitrate="auto"
             videoStabilizationMode="auto"
