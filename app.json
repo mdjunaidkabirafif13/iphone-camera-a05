@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "iPhone Camera A05",
+    "slug": "iphone-camera-a05",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": { "image": "./assets/icon.png", "resizeMode": "cover", "backgroundColor": "#000000" },
+    "ios": { "supportsTablet": false },
+    "android": {
+      "package": "com.local.iphonecamera.a05",
+      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#000000" },
+      "permissions": ["CAMERA", "RECORD_AUDIO", "READ_MEDIA_IMAGES", "WRITE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE"]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow this app to use your camera (iPhone-style camera for Samsung A05)",
+          "microphonePermission": "Allow this app to use your microphone for video",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow this app to access your photos so camera shots are saved to gallery",
+          "savePhotosPermission": "Allow this app to save photos and videos to your gallery"
+        }
+      ]
+    ]
+  }
+}
