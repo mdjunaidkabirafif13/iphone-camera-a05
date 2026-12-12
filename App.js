@@ -169,7 +169,9 @@ export default function App() {
   };
 
   const [cameraReady, setCameraReady] = useState(false);
+  const [cameraIdle, setCameraIdle] = useState(true);
   const onCameraReady = useCallback(() => setCameraReady(true), []);
+  const lastShutterTime = useRef(0);
   const getQuality = useCallback(() => {
     const r = RESOLUTIONS.find((x) => x.id === settings.resolution) || RESOLUTIONS[0];
     return r.quality;
@@ -194,7 +196,13 @@ export default function App() {
   const capturePhoto = useCallback(async () => {
     if (!cameraRef.current || isCapturing) return;
     if (!cameraReady) { showToast('Camera opening… wait a second'); return; }
+    if (!cameraIdle) { showToast('Still processing…'); return; }
+    const now = Date.now();
+    if (now - lastShutterTime.current < 500) { showToast('Too fast — wait a moment'); return; }
+    lastShutterTime.current = now;
+
     setIsCapturing(true);
+    setCameraIdle(false);
     try {
       const doShot = async () => {
         if (mode === 'PANO') {
@@ -239,22 +247,23 @@ export default function App() {
         setCountdown(remain);
         const tick = setInterval(() => {
           remain -= 1;
-          if (remain <= 0) { clearInterval(tick); setCountdown(null); doShot().finally(() => setIsCapturing(false)); }
+          if (remain <= 0) { clearInterval(tick); setCountdown(null); doShot().finally(() => { setIsCapturing(false); setCameraIdle(true); }); }
           else setCountdown(remain);
         }, 1000);
       } else {
         await doShot();
       }
     } catch (e) {
-      showToast('Capture failed — camera busy, tap shutter again');
+      showToast('Capture failed — tap shutter again');
     } finally {
       setIsCapturing(false);
       setPanoProgress(0);
+      setCameraIdle(true);
     }
-  }, [isCapturing, cameraReady, mode, settings.livePhoto, timerSec, getQuality, showToast, takeSafePicture, requestMicPermission]);
+  }, [isCapturing, cameraReady, cameraIdle, mode, settings.livePhoto, timerSec, getQuality, showToast, takeSafePicture, requestMicPermission]);
 
   const toggleVideo = useCallback(async () => {
-    if (!cameraRef.current) return;
+    if (!cameraRef.current || isCapturing) return;
     if (recording) {
       try { cameraRef.current.stopRecording(); } catch (_) {}
       return;
@@ -277,7 +286,7 @@ export default function App() {
       setRecording(false);
       setElapsed(0);
     }
-  }, [recording, mode, getQuality, showToast]);
+  }, [recording, isCapturing, mode, getQuality, showToast]);
 
   const onShutter = () => {
     if (mode === 'VIDEO' || mode === 'SLO-MO') toggleVideo();
