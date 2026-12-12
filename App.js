@@ -11,18 +11,6 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 
-// Global iPhone-style font (SF Pro alternative: Inter)
-Text.defaultProps = Text.defaultProps || {};
-const _origTextRender = Text.prototype.render;
-Text.prototype.render = function() {
-  const orig = _origTextRender.call(this);
-  if (orig && orig.props) {
-    const s = orig.props.style;
-    const extra = { fontFamily: 'Inter-Regular' };
-    orig.props.style = Array.isArray(s) ? [extra, ...s] : [extra, s];
-  }
-  return orig;
-};
 
 const { width: W, height: H } = Dimensions.get('window');
 const YELLOW = '#FFD60A';
@@ -83,7 +71,6 @@ async function saveToGallery(uri) {
 
 export default function App() {
   const [fontsLoaded] = useFonts({ 'Inter-Regular': require('./assets/fonts/Inter-Regular.ttf') });
-  if (!fontsLoaded) return null;
   const cameraRef = useRef(null);
   const lastPhotoUriRef = useRef('');
   const [permission, requestPermission] = useCameraPermissions();
@@ -366,7 +353,7 @@ export default function App() {
             style={StyleSheet.absoluteFill}
             facing={facing}
             flash={flash}
-            zoom={zoom - 1 <= 0 ? 0 : undefined}
+            zoom={Math.max(0, zoom - 1)}
             enableZoomGesture
             onCameraReady={onCameraReady}
             mode={isVideoMode ? 'video' : 'picture'}
@@ -452,32 +439,34 @@ export default function App() {
             <MoreBtn icon="⚙" label="SETTINGS" sub="ALL" onPress={() => setSettingsOpen(true)} />
           </ScrollView>
 
-          {stylesOpen && (
-            <View style={styles.stylesPanel}>
-              <Text style={styles.panelTitle}>Photographic Styles</Text>
+        </View>
+      )}
+
+      {/* Photographic Styles / portrait lighting panel (independent of more panel) */}
+      {stylesOpen && (
+        <View style={styles.stylesPanel}>
+          <Text style={styles.panelTitle}>Photographic Styles</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {PHOTOGRAPHIC_STYLES.map((s, i) => (
+              <TouchableOpacity key={s.id} style={[styles.styleChip, settings.styleIndex === i && styles.styleChipActive]}
+                onPress={() => { persist({ styleIndex: i }); showToast(s.label); }}>
+                <View style={[styles.styleSwatch, styleSwatchBg(s.id)]} />
+                <Text style={styles.styleLabel}>{s.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          {mode === 'PORTRAIT' && (
+            <>
+              <Text style={styles.panelTitle}>Portrait Lighting</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {PHOTOGRAPHIC_STYLES.map((s, i) => (
-                  <TouchableOpacity key={s.id} style={[styles.styleChip, settings.styleIndex === i && styles.styleChipActive]}
-                    onPress={() => { persist({ styleIndex: i }); showToast(s.label); }}>
-                    <View style={[styles.styleSwatch, styleSwatchBg(s.id)]} />
-                    <Text style={styles.styleLabel}>{s.label}</Text>
+                {PORTRAIT_LIGHTS.map((l, i) => (
+                  <TouchableOpacity key={l} style={[styles.lightChip, settings.portraitLightIndex === i && styles.lightChipActive]}
+                    onPress={() => persist({ portraitLightIndex: i })}>
+                    <Text style={styles.lightText}>{l}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
-              {mode === 'PORTRAIT' && (
-                <>
-                  <Text style={styles.panelTitle}>Portrait Lighting</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    {PORTRAIT_LIGHTS.map((l, i) => (
-                      <TouchableOpacity key={l} style={[styles.lightChip, settings.portraitLightIndex === i && styles.lightChipActive]}
-                        onPress={() => persist({ portraitLightIndex: i })}>
-                        <Text style={styles.lightText}>{l}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </>
-              )}
-            </View>
+            </>
           )}
         </View>
       )}

@@ -7,12 +7,27 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "splash": { "image": "./assets/icon.png", "resizeMode": "cover", "backgroundColor": "#000000" },
-    "ios": { "supportsTablet": false },
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#000000"
+    },
+    "ios": {
+      "supportsTablet": false
+    },
     "android": {
       "package": "com.local.iphonecamera.a05",
-      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#000000" },
-      "permissions": ["CAMERA", "RECORD_AUDIO", "READ_MEDIA_IMAGES", "WRITE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE"]
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_MEDIA_IMAGES",
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       [
@@ -29,7 +44,8 @@
           "photosPermission": "Allow this app to access your photos so camera shots are saved to gallery",
           "savePhotosPermission": "Allow this app to save photos and videos to your gallery"
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }
